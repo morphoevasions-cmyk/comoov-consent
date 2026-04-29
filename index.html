@@ -73,8 +73,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
 <script>
 const SUPABASE_URL = 'https://sijvihfudspipsdieiop.supabase.co';
 const FN_BASE      = SUPABASE_URL + '/functions/v1/handle-parental-consent';
-const ANON_KEY     = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNpanZpaGZ1ZHNwaXBzZGllaW9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzk3OTIsImV4cCI6MjA4OTg1NTc5Mn0.5gYye7c-kP3WBSJZ-nBa_gqYIgrDfOubthvlJGiPF_A';
-
 const CONSENT_VERSION = '1.0';
 const CONSENT_TEXT = "J'autorise mon enfant à utiliser l'application Comoov pour organiser " +
   "ses trajets de covoiturage au sein de sa communauté. Je reconnais avoir pris connaissance " +
@@ -100,7 +98,7 @@ async function init() {
   // Charger les infos du consentement
   try {
     const res = await fetch(FN_BASE + '/' + token, {
-      headers: { 'Authorization': 'Bearer ' + ANON_KEY }
+      method: 'GET'
     });
     const data = await res.json();
 
@@ -172,10 +170,7 @@ async function respond(action) {
   try {
     const res = await fetch(FN_BASE + '/' + token + '/' + action, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + ANON_KEY
-      }
+      headers: { 'Content-Type': 'application/json' }
     });
     const data = await res.json();
 
