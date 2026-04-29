@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comoov - Consentement parental</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
+     background:#F4F6F0;min-height:100vh;display:flex;align-items:center;
+     justify-content:center;padding:20px}
+.card{background:#fff;border-radius:20px;box-shadow:0 8px 32px rgba(0,0,0,.12);
+      max-width:520px;width:100%;overflow:hidden}
+.hdr{background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#fff;
+     padding:36px 28px;text-align:center}
+.logo{width:72px;height:72px;border-radius:16px;display:block;margin:0 auto 14px}
+.app{font-size:28px;font-weight:900;letter-spacing:-1px;margin-bottom:4px}
+.sub{font-size:13px;opacity:.8}
+.bdy{padding:32px 28px}
+.loading{text-align:center;color:#666;padding:20px 0}
+.spinner{width:40px;height:40px;border:4px solid #E8F5E9;border-top-color:#2E7D32;
+         border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ttl{font-size:19px;font-weight:700;color:#1B5E20;margin-bottom:10px}
+.intro{font-size:14px;color:#444;line-height:1.7;margin-bottom:20px}
+.consent-box{background:#F1F8E9;border:1px solid #C8E6C9;border-radius:12px;
+             padding:16px;margin-bottom:20px}
+.consent-title{font-size:11px;font-weight:700;color:#1B5E20;
+               text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.consent-text{font-size:13px;color:#333;line-height:1.6}
+.meta{font-size:12px;color:#888;margin-bottom:20px;padding:12px;
+      background:#F8F9FA;border-radius:8px;line-height:1.8;border:1px solid #EEE}
+.btn-yes{width:100%;padding:16px;
+         background:linear-gradient(135deg,#1B5E20,#2E7D32);
+         color:#fff;border:none;border-radius:12px;font-size:16px;
+         font-weight:700;cursor:pointer;margin-bottom:12px;transition:opacity .2s}
+.btn-yes:hover{opacity:.9}
+.btn-yes:disabled{background:#A5D6A7;cursor:not-allowed}
+.btn-no{width:100%;padding:14px;background:#fff;color:#C62828;
+        border:2px solid #C62828;border-radius:12px;font-size:15px;
+        font-weight:600;cursor:pointer;transition:background .2s}
+.btn-no:hover{background:#FFEBEE}
+.btn-no:disabled{opacity:.4;cursor:not-allowed}
+.result{display:none;text-align:center;padding:16px 0}
+.result-icon{font-size:64px;margin-bottom:16px}
+.result-title{font-size:22px;font-weight:700;margin-bottom:10px}
+.result-msg{font-size:14px;color:#555;line-height:1.6}
+.err-hdr{background:linear-gradient(135deg,#B71C1C,#C62828);color:#fff;
+         padding:32px 28px;text-align:center}
+.rgpd{font-size:11px;color:#AAA;margin-top:16px;line-height:1.6;text-align:center}
+.ftr{background:#F8F9FA;padding:14px 24px;text-align:center;
+     font-size:12px;color:#AAA;border-top:1px solid #EEE}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <!-- Chargement -->
+  <div class="hdr">
+    <img src="https://sijvihfudspipsdieiop.supabase.co/storage/v1/object/public/email-assets/icon.png"
+         alt="Comoov" class="logo">
+    <div class="app">Comoov</div>
+    <div class="sub">Covoiturage collaboratif de communauté</div>
+  </div>
+  <div class="bdy" id="content">
+    <div class="loading">
+      <div class="spinner"></div>
+      <p>Chargement en cours...</p>
+    </div>
+  </div>
+  <div class="ftr">Comoov &mdash; Gestin Marketing &mdash; contact@comoov.app</div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://sijvihfudspipsdieiop.supabase.co';
+const FN_BASE      = SUPABASE_URL + '/functions/v1/handle-parental-consent';
+const ANON_KEY     = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNpanZpaGZ1ZHNwaXBzZGllaW9wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzk3OTIsImV4cCI6MjA4OTg1NTc5Mn0.5gYye7c-kP3WBSJZ-nBa_gqYIgrDfOubthvlJGiPF_A';
+
+const CONSENT_VERSION = '1.0';
+const CONSENT_TEXT = "J'autorise mon enfant à utiliser l'application Comoov pour organiser " +
+  "ses trajets de covoiturage au sein de sa communauté. Je reconnais avoir pris connaissance " +
+  "des conditions d'utilisation et de la politique de confidentialité de Comoov. " +
+  "Les données collectées (prénom, nom, date de naissance, trajets) seront utilisées " +
+  "uniquement dans le cadre du covoiturage communautaire, hébergées en Europe (Irlande) " +
+  "et conservées jusqu'à la suppression du compte. Conformément au RGPD, je dispose d'un " +
+  "droit d'accès, de rectification et de suppression des données de mon enfant en contactant " +
+  "contact@comoov.app.";
+
+// Récupérer le token depuis l'URL
+const params = new URLSearchParams(window.location.search);
+const token  = params.get('token');
+
+async function init() {
+  const content = document.getElementById('content');
+
+  if (!token) {
+    showError('Lien invalide — aucun token trouvé.');
+    return;
+  }
+
+  // Charger les infos du consentement
+  try {
+    const res = await fetch(FN_BASE + '/' + token, {
+      headers: { 'Authorization': 'Bearer ' + ANON_KEY }
+    });
+    const data = await res.json();
+
+    if (!res.ok || data.error) {
+      showError(data.error || 'Ce lien est invalide ou a expiré.');
+      return;
+    }
+
+    showConsentPage(data.name, data.parentEmail);
+  } catch(e) {
+    showError('Impossible de charger la page. Vérifiez votre connexion.');
+  }
+}
+
+function showConsentPage(name, parentEmail) {
+  const now = new Date().toLocaleDateString('fr-FR', {
+    day: '2-digit', month: 'long', year: 'numeric'
+  });
+  document.getElementById('content').innerHTML = `
+    <div id="btns">
+      <div class="ttl">Consentement parental requis</div>
+      <p class="intro">Votre enfant <strong>${name}</strong> souhaite rejoindre Comoov.
+      En tant que parent ou tuteur légal, votre consentement est requis conformément
+      à l'article 8 du RGPD (enfant de moins de 15 ans).</p>
+      <div class="consent-box">
+        <div class="consent-title">Texte du consentement — Version ${CONSENT_VERSION}</div>
+        <div class="consent-text">${CONSENT_TEXT}</div>
+      </div>
+      <div class="meta">
+        📅 Date : ${now}<br>
+        👤 Enfant concerné : <strong>${name}</strong><br>
+        📋 Version : ${CONSENT_VERSION}<br>
+        🔒 Votre adresse IP et navigateur seront enregistrés à des fins de traçabilité RGPD.
+      </div>
+      <button class="btn-yes" id="byes" onclick="respond('approve')">
+        ✅&nbsp; Je confirme mon consentement pour ${name}
+      </button>
+      <button class="btn-no" id="bno" onclick="respond('reject')">
+        ❌&nbsp; Je refuse l'inscription
+      </button>
+      <p class="rgpd">Ce consentement est conforme au RGPD Art. 8.
+      Un email récapitulatif vous sera envoyé après validation.
+      Vous pouvez retirer ce consentement à tout moment via contact@comoov.app</p>
+    </div>
+    <div class="result" id="dok">
+      <div class="result-icon">✅</div>
+      <div class="result-title" style="color:#1B5E20">Consentement enregistré !</div>
+      <p class="result-msg">Le compte de <strong>${name}</strong> est maintenant actif.<br>
+      Un email récapitulatif vous a été envoyé.<br><br>
+      <small style="color:#999">Consentement enregistré avec horodatage, IP et navigateur.</small></p>
+    </div>
+    <div class="result" id="dko">
+      <div class="result-icon">❌</div>
+      <div class="result-title" style="color:#C62828">Inscription refusée</div>
+      <p class="result-msg">Le compte de <strong>${name}</strong> a été supprimé.<br>
+      Aucune donnée n'a été conservée.</p>
+    </div>
+  `;
+}
+
+async function respond(action) {
+  const byes = document.getElementById('byes');
+  const bno  = document.getElementById('bno');
+  byes.disabled = true;
+  bno.disabled  = true;
+  byes.textContent = action === 'approve' ? 'Validation en cours...' : '✅ Je confirme';
+  bno.textContent  = action === 'reject'  ? 'Traitement...' : '❌ Je refuse';
+
+  try {
+    const res = await fetch(FN_BASE + '/' + token + '/' + action, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + ANON_KEY
+      }
+    });
+    const data = await res.json();
+
+    if (res.ok && data.success) {
+      document.getElementById('btns').style.display = 'none';
+      document.getElementById(action === 'approve' ? 'dok' : 'dko').style.display = 'block';
+    } else {
+      throw new Error(data.error || 'Erreur inconnue');
+    }
+  } catch(e) {
+    byes.disabled = false;
+    bno.disabled  = false;
+    byes.textContent = '✅ Je confirme mon consentement';
+    bno.textContent  = '❌ Je refuse l\'inscription';
+    alert('Une erreur est survenue : ' + e.message + '\nVeuillez réessayer.');
+  }
+}
+
+function showError(msg) {
+  const hdr = document.querySelector('.hdr');
+  hdr.className = 'err-hdr';
+  document.getElementById('content').innerHTML =
+    `<p style="font-size:15px;color:#555;line-height:1.6">${msg}</p>`;
+}
+
+init();
+</script>
+</body>
+</html>
